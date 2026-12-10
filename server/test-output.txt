@@ -1,0 +1,15 @@
+
+> bookmyspace-server@1.0.0 test
+> vitest run
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[7m[1m[36m RUN [39m[22m[27m [36mv1.6.1[39m [90mC:/Users/syash/.gemini/antigravity/scratch/BookMySpace/server[39m
+
+ [32m✓[39m src/tests/booking.test.ts [2m ([22m[2m15 tests[22m[2m)[22m[33m 5005[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m15 passed[39m[22m[90m (15)[39m
+[2m   Start at [22m 13:50:52
+[2m   Duration [22m 23.46s[2m (transform 573ms, setup 0ms, collect 17.04s, tests 5.00s, environment 0ms, prepare 847ms)[22m
+

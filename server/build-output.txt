@@ -1,0 +1,8 @@
+
+> bookmyspace-server@1.0.0 build
+> tsc
+
+src/config/db.ts(19,9): error TS2322: Type 'MongoMemoryReplSet' is not assignable to type '{ stop: () => Promise<void>; }'.
+  The types returned by 'stop(...)' are incompatible between these types.
+    Type 'Promise<boolean>' is not assignable to type 'Promise<void>'.
+      Type 'boolean' is not assignable to type 'void'.
