@@ -25,3 +25,15 @@ export const approvalSchema = z.object({
 export const rejectionSchema = z.object({
   comments: z.string().min(5, 'Rejection reason must be at least 5 characters').max(1000),
 });
+
+export const rescheduleBookingSchema = z.object({
+  venueId: z.string().min(1).optional(),
+  startDateTime: z.string().datetime({ offset: true }),
+  endDateTime: z.string().datetime({ offset: true }),
+  reason: z.string().max(500).default(''),
+}).refine((d) => new Date(d.endDateTime) > new Date(d.startDateTime), {
+  message: 'endDateTime must be after startDateTime',
+  path: ['endDateTime'],
+});
+
+export type RescheduleBookingInput = z.infer<typeof rescheduleBookingSchema>;

@@ -29,3 +29,15 @@ export async function markReadHandler(req: AuthRequest, res: Response): Promise<
     res.status(500).json({ message: err.message });
   }
 }
+
+export async function markAllReadHandler(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const result = await Notification.updateMany(
+      { userId: req.user!._id, isRead: false },
+      { isRead: true }
+    );
+    res.json({ updated: result.modifiedCount });
+  } catch (err: any) {
+    res.status(500).json({ message: err.message });
+  }
+}

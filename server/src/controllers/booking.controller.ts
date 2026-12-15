@@ -1,11 +1,18 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth';
-import { createBookingSchema, approvalSchema, rejectionSchema } from '../validators/booking.validators';
+import {
+  createBookingSchema,
+  approvalSchema,
+  rejectionSchema,
+  rescheduleBookingSchema,
+} from '../validators/booking.validators';
 import {
   createBooking,
   getMyBookings,
   getBookingById,
   cancelBooking,
+  rescheduleBooking,
+  getCalendarBookings,
 } from '../services/booking.service';
 import { approveBooking, rejectBooking, getApprovalHistory } from '../services/approval.service';
 
@@ -109,5 +116,39 @@ export async function cancelHandler(req: AuthRequest, res: Response): Promise<vo
     res.json(booking);
   } catch (err: any) {
     res.status(400).json({ message: err.message });
+  }
+}
+
+export async function rescheduleHandler(req: AuthRequest, res: Response): Promise<void> {
+  const parsed = rescheduleBookingSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: 'Validation error', errors: parsed.error.flatten() });
+    return;
+  }
+  try {
+    const booking = await rescheduleBooking(req.params.id, parsed.data, req.user!);
+    res.json(booking);
+  } catch (err: any) {
+    const status = err.message.includes('already booked')
+      ? 409
+      : err.message.includes('only reschedule')
+      ? 403
+      : 400;
+    res.status(status).json({ message: err.message });
+  }
+}
+
+export async function getCalendarBookingsHandler(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const { start, end, venueId, department } = req.query;
+    const bookings = await getCalendarBookings({
+      start: typeof start === 'string' ? start : undefined,
+      end: typeof end === 'string' ? end : undefined,
+      venueId: typeof venueId === 'string' && venueId ? venueId : undefined,
+      department: typeof department === 'string' && department ? department : undefined,
+    });
+    res.json(bookings);
+  } catch (err: any) {
+    res.status(500).json({ message: err.message });
   }
 }

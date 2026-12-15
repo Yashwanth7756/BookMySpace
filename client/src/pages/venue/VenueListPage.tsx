@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { getTodayIST, minutesToHHMM, getNowMinutesIST, toMinutes } from '../../utils/dateHelpers';
 import { computeLiveVenueStatus, fuzzyMatchVenue } from '../../utils/availabilityHelpers';
+import { VenuePhotoBanner } from '../../components/ui/VenuePhotoBanner';
 import toast from 'react-hot-toast';
 
 export function VenueListPage() {
@@ -375,6 +376,7 @@ export function VenueListPage() {
             return (
               <article key={venue._id} className="card p-5 flex flex-col justify-between hover:border-paper-300 transition-all">
                 <div>
+                  <VenuePhotoBanner venueName={venue.name} className="h-36 mb-4" />
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h2 className="text-xl font-serif font-semibold text-ink-900">{venue.name}</h2>

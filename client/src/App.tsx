@@ -19,6 +19,7 @@ import { VenueDetailPage } from './pages/venue/VenueDetailPage';
 import { DayBoardPage } from './pages/venue/DayBoardPage';
 import { DoorPanelPage } from './pages/venue/DoorPanelPage';
 import { NotificationsPage } from './pages/notifications/NotificationsPage';
+import LandingPage from './pages/public/LandingPage';
 
 function ProtectedRoute({
   children,
@@ -134,8 +135,8 @@ export default function App() {
             <Route path="/notifications" element={<NotificationsPage />} />
           </Route>
 
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </NotificationProvider>
     </AuthProvider>

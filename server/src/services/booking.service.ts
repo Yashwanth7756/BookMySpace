@@ -2,7 +2,8 @@ import mongoose, { Types } from 'mongoose';
 import { Booking, BLOCKING_STATUSES } from '../models/Booking';
 import { Venue } from '../models/Venue';
 import { User } from '../models/User';
-import { CreateBookingInput } from '../validators/booking.validators';
+import { Approval } from '../models/Approval';
+import { CreateBookingInput, RescheduleBookingInput } from '../validators/booking.validators';
 import { createNotification } from './notification.service';
 import { IUser } from '../models/User';
 
@@ -177,4 +178,158 @@ export async function cancelBooking(bookingId: string, userId: string) {
   );
 
   return booking;
+}
+
+export async function rescheduleBooking(
+  bookingId: string,
+  input: RescheduleBookingInput,
+  organizer: IUser
+) {
+  const existing = await Booking.findById(bookingId);
+  if (!existing) throw new Error('Booking not found');
+  if (existing.organizerId.toString() !== organizer._id.toString()) {
+    throw new Error('You can only reschedule your own bookings');
+  }
+  const reschedulable = ['PENDING_HOD', 'PENDING_PRINCIPAL', 'PENDING_INCHARGE', 'CONFIRMED'];
+  if (!reschedulable.includes(existing.status)) {
+    throw new Error(`Cannot reschedule a booking with status: ${existing.status}`);
+  }
+
+  const targetVenueId = input.venueId || existing.venueId.toString();
+  const venue = await Venue.findById(targetVenueId);
+  if (!venue) throw new Error('Venue not found');
+  if (!venue.isActive) throw new Error('Venue is not active');
+
+  if (existing.expectedParticipants > venue.capacity) {
+    throw new Error(
+      `Expected participants (${existing.expectedParticipants}) exceeds venue capacity (${venue.capacity})`
+    );
+  }
+
+  const start = new Date(input.startDateTime);
+  const end = new Date(input.endDateTime);
+
+  if (getISTDate(start) !== getISTDate(end)) {
+    throw new Error('Bookings must start and end on the same day (Asia/Kolkata)');
+  }
+  const startTime = getISTTime(start);
+  const endTime = getISTTime(end);
+  const openMin = toMinutes(venue.operatingHours.open);
+  const closeMin = toMinutes(venue.operatingHours.close);
+  if (toMinutes(startTime) < openMin || toMinutes(endTime) > closeMin) {
+    throw new Error(
+      `Booking must be within operating hours (${venue.operatingHours.open}–${venue.operatingHours.close} IST)`
+    );
+  }
+
+  const oldRange = `${getISTDate(existing.startDateTime)} ${getISTTime(existing.startDateTime)}–${getISTTime(existing.endDateTime)} IST`;
+  const newRange = `${getISTDate(start)} ${startTime}–${endTime} IST`;
+
+  const session = await mongoose.startSession();
+  let updatedBooking;
+  try {
+    await session.withTransaction(async () => {
+      const lockedVenue = await Venue.findOneAndUpdate(
+        { _id: new Types.ObjectId(targetVenueId), isActive: true },
+        { $inc: { bookingLockSeq: 1 } },
+        { session, new: true }
+      );
+      if (!lockedVenue) {
+        throw new Error('Venue not found or not active');
+      }
+
+      const conflict = await Booking.findOne({
+        _id: { $ne: existing._id },
+        venueId: new Types.ObjectId(targetVenueId),
+        status: { $in: BLOCKING_STATUSES },
+        startDateTime: { $lt: end },
+        endDateTime: { $gt: start },
+      }).session(session);
+
+      if (conflict) {
+        throw new Error(
+          `Venue is already booked from ${conflict.startDateTime.toISOString()} to ${conflict.endDateTime.toISOString()}`
+        );
+      }
+
+      const updated = await Booking.findByIdAndUpdate(
+        existing._id,
+        {
+          venueId: new Types.ObjectId(targetVenueId),
+          startDateTime: start,
+          endDateTime: end,
+          status: 'PENDING_HOD',
+          $inc: { rescheduleCount: 1 },
+        },
+        { session, new: true }
+      );
+      updatedBooking = updated;
+
+      const reasonNote = input.reason?.trim() ? ` (${input.reason.trim()})` : '';
+      await Approval.create(
+        [
+          {
+            bookingId: existing._id,
+            approverId: organizer._id,
+            role: 'ORGANIZER',
+            decision: 'RESCHEDULED',
+            comments: `Rescheduled from ${oldRange} to ${newRange}${reasonNote}`,
+          },
+        ],
+        { session }
+      );
+
+      const hods = await User.find({
+        role: 'HOD',
+        department: existing.department,
+      }).session(session);
+
+      await Promise.all([
+        ...hods.map((hod) =>
+          createNotification(
+            hod._id as Types.ObjectId,
+            `Rescheduled booking "${existing.eventName}" (${newRange}) needs HOD review`,
+            existing._id as Types.ObjectId,
+            session
+          )
+        ),
+        createNotification(
+          existing.organizerId,
+          `Your booking "${existing.eventName}" was rescheduled to ${newRange} and sent to HOD for review`,
+          existing._id as Types.ObjectId,
+          session
+        ),
+      ]);
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return updatedBooking;
+}
+
+export async function getCalendarBookings(params: {
+  start?: string;
+  end?: string;
+  venueId?: string;
+  department?: string;
+}) {
+  const filter: Record<string, any> = {
+    status: { $in: BLOCKING_STATUSES },
+  };
+  if (params.start && params.end) {
+    filter.startDateTime = { $lt: new Date(params.end) };
+    filter.endDateTime = { $gt: new Date(params.start) };
+  }
+  if (params.venueId) {
+    filter.venueId = new Types.ObjectId(params.venueId);
+  }
+  if (params.department) {
+    filter.department = params.department;
+  }
+
+  return Booking.find(filter)
+    .populate('venueId', 'name location capacity operatingHours')
+    .populate('organizerId', 'name department')
+    .sort({ startDateTime: 1 });
 }

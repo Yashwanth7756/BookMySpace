@@ -665,3 +665,165 @@ describe('Auth, Venue CRUD, Validation, and Slot Release', () => {
     expect(b3.status).toBe(201);
   });
 });
+
+describe('Phase 2: Rescheduling, Calendar, Notifications, and Admin Reports', () => {
+  const signToken = (userId: string) =>
+    jwt.sign({ userId }, env.JWT_SECRET, { expiresIn: '1h' });
+
+  it('reschedules a booking safely, releases old slot, rejects overlaps, and logs audit history', async () => {
+    const incharge = await makeUser({ role: 'VENUE_INCHARGE', email: 'ic_p2@test.com', department: '' });
+    const venue = await makeVenue(incharge._id as Types.ObjectId);
+    const org1 = await makeUser({ role: 'ORGANIZER', email: 'org1_p2@test.com', department: 'Computer Science' });
+    const org2 = await makeUser({ role: 'ORGANIZER', email: 'org2_p2@test.com', department: 'Computer Science' });
+    const hod = await makeUser({ role: 'HOD', email: 'hod_p2@test.com', department: 'Computer Science' });
+
+    const org1Token = signToken(org1._id.toString());
+    const org2Token = signToken(org2._id.toString());
+    const hodToken = signToken(hod._id.toString());
+
+    // Create two bookings on 2025-08-10: 10-12 and 14-16
+    const b1 = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${org1Token}`)
+      .send({
+        eventName: 'Event One',
+        eventType: 'Academic',
+        description: 'First booking to be rescheduled later',
+        venueId: venue._id.toString(),
+        expectedParticipants: 40,
+        ...makeSlot('2025-08-10', 10, 12),
+      });
+    expect(b1.status).toBe(201);
+
+    const b2 = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${org2Token}`)
+      .send({
+        eventName: 'Event Two',
+        eventType: 'Workshop',
+        description: 'Second booking occupying 14-16 slot',
+        venueId: venue._id.toString(),
+        expectedParticipants: 30,
+        ...makeSlot('2025-08-10', 14, 16),
+      });
+    expect(b2.status).toBe(201);
+
+    // HOD approves b1 -> PENDING_PRINCIPAL
+    await request(app)
+      .post(`/api/bookings/${b1.body._id}/approve`)
+      .set('Authorization', `Bearer ${hodToken}`)
+      .send({ comments: 'Looks good' });
+
+    // Non-owner cannot reschedule
+    const forbidden = await request(app)
+      .post(`/api/bookings/${b1.body._id}/reschedule`)
+      .set('Authorization', `Bearer ${org2Token}`)
+      .send(makeSlot('2025-08-10', 16, 18));
+    expect(forbidden.status).toBe(403);
+
+    // Overlapping reschedule (15-17 overlaps b2 14-16) fails with 409
+    const conflict = await request(app)
+      .post(`/api/bookings/${b1.body._id}/reschedule`)
+      .set('Authorization', `Bearer ${org1Token}`)
+      .send(makeSlot('2025-08-10', 15, 17));
+    expect(conflict.status).toBe(409);
+
+    // Valid reschedule to 16-18 succeeds and resets status to PENDING_HOD
+    const ok = await request(app)
+      .post(`/api/bookings/${b1.body._id}/reschedule`)
+      .set('Authorization', `Bearer ${org1Token}`)
+      .send({
+        ...makeSlot('2025-08-10', 16, 18),
+        reason: 'Keynote speaker flight delayed',
+      });
+    expect(ok.status).toBe(200);
+    expect(ok.body.status).toBe('PENDING_HOD');
+    expect(ok.body.rescheduleCount).toBe(1);
+
+    // Old 10-12 slot is now released and bookable
+    const rebookOld = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${org2Token}`)
+      .send({
+        eventName: 'Rebooked Morning',
+        eventType: 'Seminar',
+        description: 'Taking the released 10-12 slot',
+        venueId: venue._id.toString(),
+        expectedParticipants: 25,
+        ...makeSlot('2025-08-10', 10, 12),
+      });
+    expect(rebookOld.status).toBe(201);
+
+    // Audit history contains RESCHEDULED entry
+    const detail = await request(app)
+      .get(`/api/bookings/${b1.body._id}`)
+      .set('Authorization', `Bearer ${org1Token}`);
+    expect(detail.body.approvalHistory.some((a: any) => a.decision === 'RESCHEDULED')).toBe(true);
+  });
+
+  it('serves calendar bookings, marks all notifications read, and returns ADMIN utilization reports', async () => {
+    const admin = await makeUser({ role: 'ADMIN', email: 'adm_p2@test.com', department: '' });
+    const incharge = await makeUser({ role: 'VENUE_INCHARGE', email: 'ic2_p2@test.com', department: '' });
+    const venue = await makeVenue(incharge._id as Types.ObjectId);
+    const org = await makeUser({ role: 'ORGANIZER', email: 'org3_p2@test.com', department: 'Computer Science' });
+    const hod = await makeUser({ role: 'HOD', email: 'hod2_p2@test.com', department: 'Computer Science' });
+    const principal = await makeUser({ role: 'PRINCIPAL', email: 'prin_p2@test.com', department: '' });
+
+    const orgToken = signToken(org._id.toString());
+    const hodToken = signToken(hod._id.toString());
+    const prinToken = signToken(principal._id.toString());
+    const icToken = signToken(incharge._id.toString());
+    const admToken = signToken(admin._id.toString());
+
+    const b = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${orgToken}`)
+      .send({
+        eventName: 'Annual Convocation',
+        eventType: 'Academic',
+        description: 'Main convocation ceremony for graduates',
+        venueId: venue._id.toString(),
+        expectedParticipants: 120,
+        ...makeSlot('2025-09-10', 10, 13), // 3 hours
+      });
+    expect(b.status).toBe(201);
+
+    // Approve through all 3 stages -> CONFIRMED
+    await request(app).post(`/api/bookings/${b.body._id}/approve`).set('Authorization', `Bearer ${hodToken}`).send({});
+    await request(app).post(`/api/bookings/${b.body._id}/approve`).set('Authorization', `Bearer ${prinToken}`).send({});
+    await request(app).post(`/api/bookings/${b.body._id}/approve`).set('Authorization', `Bearer ${icToken}`).send({});
+
+    // Calendar endpoint returns the booking
+    const cal = await request(app)
+      .get('/api/bookings/calendar?start=2025-09-01T00:00:00Z&end=2025-10-01T00:00:00Z')
+      .set('Authorization', `Bearer ${orgToken}`);
+    expect(cal.status).toBe(200);
+    expect(cal.body).toHaveLength(1);
+    expect(cal.body[0].eventName).toBe('Annual Convocation');
+
+    // Notifications read-all marks organizer's unread notifications as read
+    const notifsBefore = await request(app).get('/api/notifications').set('Authorization', `Bearer ${orgToken}`);
+    expect(notifsBefore.body.some((n: any) => !n.isRead)).toBe(true);
+    const readAll = await request(app).patch('/api/notifications/read-all').set('Authorization', `Bearer ${orgToken}`);
+    expect(readAll.status).toBe(200);
+    const notifsAfter = await request(app).get('/api/notifications').set('Authorization', `Bearer ${orgToken}`);
+    expect(notifsAfter.body.every((n: any) => n.isRead)).toBe(true);
+
+    // Non-admin blocked from /api/admin/reports
+    const nonAdmReport = await request(app)
+      .get('/api/admin/reports?month=2025-09')
+      .set('Authorization', `Bearer ${orgToken}`);
+    expect(nonAdmReport.status).toBe(403);
+
+    // Admin report computes 3 confirmed hours and department breakdown
+    const report = await request(app)
+      .get('/api/admin/reports?month=2025-09')
+      .set('Authorization', `Bearer ${admToken}`);
+    expect(report.status).toBe(200);
+    expect(report.body.month).toBe('2025-09');
+    expect(report.body.venueUtilization[0].confirmedHours).toBe(3);
+    expect(report.body.venueUtilization[0].confirmedBookings).toBe(1);
+    expect(report.body.departmentBreakdown[0].department).toBe('Computer Science');
+    expect(report.body.departmentBreakdown[0].confirmedHours).toBe(3);
+  });
+});

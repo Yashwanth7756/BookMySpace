@@ -7,6 +7,7 @@ import { SkeletonBox } from '../../components/ui/Spinner';
 import { StatusBadge } from '../../components/ui/Badge';
 import { AvailabilityGrid } from '../../components/venue/AvailabilityGrid';
 import { formatTimeIST, getTodayIST } from '../../utils/dateHelpers';
+import { VenuePhotoBanner } from '../../components/ui/VenuePhotoBanner';
 import toast from 'react-hot-toast';
 
 export function VenueDetailPage() {
@@ -59,6 +60,7 @@ export function VenueDetailPage() {
       </button>
 
       <div className="card p-6">
+        <VenuePhotoBanner venueName={venue.name} className="h-52 sm:h-64 mb-5" />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">

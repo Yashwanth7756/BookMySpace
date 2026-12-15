@@ -123,20 +123,24 @@ GET    /api/venues/:id/availability?date=
 
 POST   /api/bookings                     (ORGANIZER)
 GET    /api/bookings/mine                (ORGANIZER)
+GET    /api/bookings/calendar            (All authenticated)
 GET    /api/bookings/:id
 POST   /api/bookings/:id/approve         (HOD/PRINCIPAL/INCHARGE)
 POST   /api/bookings/:id/reject          (HOD/PRINCIPAL/INCHARGE)
 POST   /api/bookings/:id/cancel          (ORGANIZER, owns booking)
+POST   /api/bookings/:id/reschedule      (ORGANIZER, owns booking)
 
 GET    /api/approvals/pending            (HOD/PRINCIPAL/INCHARGE)
 GET    /api/approvals/history            (HOD/PRINCIPAL/INCHARGE)
 
 GET    /api/notifications
+PATCH  /api/notifications/read-all
 PATCH  /api/notifications/:id/read
 
 GET    /api/admin/users                  (ADMIN)
 POST   /api/admin/users                  (ADMIN)
 GET    /api/admin/stats                  (ADMIN)
+GET    /api/admin/reports                (ADMIN)
 ```
 
 ---
@@ -169,31 +173,36 @@ cd server && npm test
 
 ---
 
-## UI Design
+## UI Design — "Campus Line"
 
 ### Visual Identity & Design Choices
-- **Theme ("Campus Paper & Crimson Crest")**: Warm archival paper surfaces paired with deep charcoal ink and a scholarly crimson college-crest accent, replacing generic dark-mode purple/indigo dashboards.
-- **Typography**: `Fraunces` (editorial serif for display headings and room panels), `Plus Jakarta Sans` (humanist sans-serif for forms and controls), and `JetBrains Mono` (tabular time axes `08:00–22:00` and timestamps) loaded via Google Fonts in `client/index.html`.
-- **Accessibility & Motion**: AA-contrast text/badge pairings with visible `:focus-visible` crimson rings, text labels accompanying every status colour, 375px mobile responsiveness, and `@media (prefers-reduced-motion: reduce)` fallbacks.
+- **Concept ("Campus Line")**: BookMySpace is designed as a campus transit system where every venue is a colour-coded metro line, every booking is a ticket/pass, and approvals move along a 5-stop route (`Organizer → HOD → Principal → Venue In-charge → Confirmed`).
+- **Tactile Neo-Print Craft**: Warm paper background (`#F6F1E7`), deep ink typography (`#151A2D`), thick `2px` ink outlines, flat offset shadows (`shadow-ink`), and `12–16px` rounded corners—avoiding generic dark-mode purple/indigo gradients.
+- **Typography**: `Bricolage Grotesque` (expressive display headings), `DM Sans` (clean UI & forms), and `IBM Plex Mono` (tabular timestamps, room codes, and ticket IDs) loaded via Google Fonts in `client/index.html`.
+- **Accessibility & Motion**: AA-contrast ink/paper pairings with visible `:focus-visible` rings, explicit text labels alongside every status colour, `375px` mobile responsiveness, and `@media (prefers-reduced-motion: reduce)` support.
 
-### Palette (Tailwind Tokens in `client/tailwind.config.ts`)
-- **Paper Surfaces**: `paper-50` (`#FAF7F2`), `paper-100` (`#F3EDE2`), `paper-200` (`#E6DDD0`), `paper-300` (`#D4C7B4`)
-- **Ink Typography**: `ink-900` (`#1B1A1E`), `ink-700` (`#3D3B44`), `ink-500` (`#5C5866`), `ink-400` (`#7D7888`)
-- **College Crest Accent**: `crest-600` (`#8B1E2D`), `crest-700` (`#6E1522`), `crest-50` (`#FDF2F4`), paired with `brass-50` (`#FEF8EC`) / `brass-600` (`#A66E12`)
-- **Consistent Status Colours**:
-  - **Available**: Emerald green (`emerald-50` / `emerald-800`)
-  - **Pending**: Warm amber (`amber-50` / `amber-900`)
-  - **Booked / Confirmed**: Slate blue (`sky-50` / `sky-900`)
-  - **Rejected**: Crimson red (`red-50` / `red-800`)
+### Palette & Tokens (`client/DESIGN.md` & `client/tailwind.config.ts`)
+- **Paper & Ink**: `paper` (`#F6F1E7`), `paper-card` (`#FFFDF9`), `ink` (`#151A2D`), `ink-muted` (`#4A5168`)
+- **Venue Metro Lines**:
+  - **Main Auditorium**: Tomato (`#E4572E`)
+  - **Seminar Hall 1**: Teal (`#17A2A2`)
+  - **Seminar Hall 2**: Mustard (`#F2B134`)
+  - **Conference Hall**: Violet (`#6C4AB6`)
+- **Status Colours**:
+  - **Available**: Green (`#15803D`)
+  - **Pending**: Amber (`#B45309`)
+  - **Booked / Confirmed**: Ink / Red (`#151A2D` / `#C81E1E`)
 
 ### Signature Frontend Features
-1. **Interactive Campus Map (`CampusMap.tsx`)**: Architectural SVG schematic of the college quad (Main Auditorium, Seminar Hall 1, Seminar Hall 2, Conference Hall) colored by live IST status with hover/focus/tap inspection of capacity and next free slot.
-2. **Venue Day Board (`DayBoardPage.tsx` at `/board`)**: All active venues as rows across an `08:00–22:00` IST axis with date switching, drag-across-free-time booking prefill, and inline clash warnings.
-3. **Approval Journey Tracker (`StatusTimeline.tsx`)**: Horizontal route on desktop and vertical on mobile (`Organizer → HOD → Principal → Venue In-charge → Confirmed`), showing completed approver details, pulsing current stage (`Waiting on ...`), and rejection reason + Resubmit action.
-4. **Approver Decision Cards (`ApproverDashboard.tsx`)**: Pending queue cards with capacity-fit meter, inline rejection reason box (`>= 5` chars), and keyboard shortcuts (`↑`/`↓` navigate, `A` approve, `R` reject).
-5. **Door Panel (`DoorPanelPage.tsx` at `/panel/:venueId`)**: Standalone full-screen hall display (no sidebar) showing `"Free Now"` / `"In Use Until HH:MM"`, next 3 events today, 30s auto-refresh, and a `"Show QR link"` modal powered by a zero-dependency pure TypeScript SVG QR encoder (`client/src/utils/qrSvg.ts`).
-6. **Smart Venue Finder (`VenueListPage.tsx`)**: Fuzzy-ish name/location search, minimum capacity filter, multi-select facility chips, and live `"Free at this time"` availability filtering.
-7. **Polish & Role-Aware Navigation**: Skeleton loaders, empty states, dismissible per-role onboarding hints (`OnboardingBanner.tsx`), 30s notification polling, and role-scoped menus + coloured role badges.
+1. **Scroll-Driven Landing Page (`LandingPage.tsx` at `/`)**: Lazy-loaded public story powered by `gsap` (`ScrollTrigger`) and `lenis` smooth scrolling—a metro route line draws and a train marker advances through `Pick a venue → Request → Three approvals → Confirmed`.
+2. **Campus Line Map (`CampusMap.tsx`)**: Interactive SVG transit schematic showing each venue line and station with live IST status, capacity, and next free slot.
+3. **Venue Day Board (`DayBoardPage.tsx` at `/board`)**: All venues as rows on an `08:00–22:00` IST axis; drag across free time to prefill a booking or get inline clash feedback.
+4. **Approval Route Tracker (`StatusTimeline.tsx`)**: 5-stop metro route on Booking Detail showing completed approvers, times, comments, a pulsing current stop (`Waiting on <role>`), or a red rejection stop with reason and Resubmit button.
+5. **Event Pass Ticket (`EventTicket.tsx`)**: Confirmed bookings render as a perforated transit-style event pass with venue colour band, mono timestamps, and a locally generated SVG QR code (`client/src/utils/qrSvg.ts`).
+6. **Approver Decision Deck (`ApproverDashboard.tsx`)**: Stacked pending request cards with capacity-fit meter, clash warnings, Approve / Reject (min 5-char reason), and keyboard shortcuts (`A` approve, `R` reject, `↑`/`↓` navigate).
+7. **Door Panel (`DoorPanelPage.tsx` at `/panel/:venueId`)**: Standalone departure-board display (no sidebar) with flip-digit styling, `"FREE NOW"` / `"IN USE UNTIL HH:MM"`, next 3 events today, and 30s auto-refresh.
+8. **Role-Aware Shell (`Navbar.tsx`, `Sidebar.tsx`)**: Top bar with role chip, 30s-polling notification bell, and role-scoped navigation.
 
-### Credits
-- All SVG campus schematics, Reed-Solomon SVG QR encoder (`qrSvg.ts`), drag-to-book timeline, and UI components were written original to this repository with no external UI templates or third-party component libraries copied.
+### Libraries Added & Credits
+- **`gsap` (`3.12.7`) & `lenis` (`1.1.20`)**: Used exclusively on the lazy-loaded public landing page (`LandingPage.tsx`) for `ScrollTrigger` route-drawing and smooth scroll, keeping the main authenticated app bundle lean.
+- **Original Components**: All SVG transit maps, perforated event pass (`EventTicket.tsx`), Reed-Solomon SVG QR encoder (`qrSvg.ts`), drag-to-book Day Board, and UI primitives were written original to this repository.

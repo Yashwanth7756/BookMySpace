@@ -1,7 +1,7 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 import { UserRole } from './User';
 
-export type ApprovalDecision = 'APPROVED' | 'REJECTED';
+export type ApprovalDecision = 'APPROVED' | 'REJECTED' | 'RESCHEDULED';
 
 export interface IApproval extends Document {
   bookingId: Types.ObjectId;
@@ -21,7 +21,7 @@ const approvalSchema = new Schema<IApproval>(
       enum: ['ORGANIZER', 'HOD', 'PRINCIPAL', 'VENUE_INCHARGE', 'ADMIN'],
       required: true,
     },
-    decision: { type: String, enum: ['APPROVED', 'REJECTED'], required: true },
+    decision: { type: String, enum: ['APPROVED', 'REJECTED', 'RESCHEDULED'], required: true },
     comments: { type: String, default: '' },
   },
   {

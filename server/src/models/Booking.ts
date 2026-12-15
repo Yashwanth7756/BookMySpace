@@ -38,6 +38,7 @@ export interface IBooking extends Document {
   specialRequirements: string;
   status: BookingStatus;
   previousBookingId?: Types.ObjectId;
+  rescheduleCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -57,6 +58,7 @@ const bookingSchema = new Schema<IBooking>(
     specialRequirements: { type: String, default: '' },
     status: { type: String, enum: BOOKING_STATUS, default: 'PENDING_HOD' },
     previousBookingId: { type: Schema.Types.ObjectId, ref: 'Booking', default: null },
+    rescheduleCount: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
