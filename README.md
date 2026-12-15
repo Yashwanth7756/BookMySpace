@@ -203,6 +203,6 @@ cd server && npm test
 7. **Door Panel (`DoorPanelPage.tsx` at `/panel/:venueId`)**: Standalone departure-board display (no sidebar) with flip-digit styling, `"FREE NOW"` / `"IN USE UNTIL HH:MM"`, next 3 events today, and 30s auto-refresh.
 8. **Role-Aware Shell (`Navbar.tsx`, `Sidebar.tsx`)**: Top bar with role chip, 30s-polling notification bell, and role-scoped navigation.
 
-### Libraries Added & Credits
-- **`gsap` (`3.12.7`) & `lenis` (`1.1.20`)**: Used exclusively on the lazy-loaded public landing page (`LandingPage.tsx`) for `ScrollTrigger` route-drawing and smooth scroll, keeping the main authenticated app bundle lean.
-- **Original Components**: All SVG transit maps, perforated event pass (`EventTicket.tsx`), Reed-Solomon SVG QR encoder (`qrSvg.ts`), drag-to-book Day Board, and UI primitives were written original to this repository.
+### Credits
+- Scroll scene technique adapted from Scrolltide's free SELENE build (c) Scrolltide.
+- All SVG campus schematics, Reed-Solomon SVG QR encoder (`qrSvg.ts`), drag-to-book timeline, and UI components were written original to this repository.

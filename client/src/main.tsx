@@ -15,14 +15,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           duration: 4000,
           style: {
             background: '#FFFFFF',
-            color: '#1B1A1E',
-            border: '1px solid #E6DDD0',
-            boxShadow: '0 8px 24px rgba(27, 26, 30, 0.1)',
-            fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif',
+            color: '#0A0A0A',
+            border: '1px solid #E4E4E7',
+            fontFamily: '"Manrope", system-ui, sans-serif',
             fontSize: '14px',
           },
-          success: { iconTheme: { primary: '#0F7B53', secondary: '#FFFFFF' } },
-          error: { iconTheme: { primary: '#8B1E2D', secondary: '#FFFFFF' } },
+          success: { iconTheme: { primary: '#15803D', secondary: '#FFFFFF' } },
+          error: { iconTheme: { primary: '#B91C1C', secondary: '#FFFFFF' } },
         }}
       />
     </BrowserRouter>
